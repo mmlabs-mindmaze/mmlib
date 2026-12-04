@@ -355,23 +355,32 @@ MM_DESTRUCTOR(utf8_environment_cache_cleanup)
  * update_environment_cache() - update cache from "key=val" string in UTF-16
  * @cache:       environment cache to update
  * @envstr_u16:  "key=val" string in UTF-16
+ *
+ * Returns: 0 in case of success, -1 otherwise.
  */
 static
-void update_environment_cache(struct envcache* cache,
-                              const char16_t* envstr_u16)
+int update_environment_cache(struct envcache* cache,
+                             const char16_t* envstr_u16)
 {
 	int len8;
 	char * envstr_u8, * name, * value;
 	struct envstr* entry;
+	int rv = -1;
 
 	// Get temporary UTF-8 env string from envstr_u16.
 	len8 = get_utf8_buffer_len_from_utf16(envstr_u16);
 	envstr_u8 = mm_malloca(len8);
+	if (!envstr_u8)
+		goto exit;
+
 	conv_utf16_to_utf8(envstr_u8, len8, envstr_u16);
 
 	// Get pointer of name and value (terminate name by '\0')
 	name = envstr_u8;
 	value = strchr(envstr_u8, '=');
+	if (!value)
+		goto exit;
+
 	*value = '\0';
 	value++;
 
@@ -384,9 +393,11 @@ void update_environment_cache(struct envcache* cache,
 	}
 
 	envstr_set_value(entry, value);
+	rv = 0;
 
 exit:
 	mm_freea(envstr_u8);
+	return rv;
 }
 
 
@@ -405,7 +416,7 @@ char** get_environ_utf8(void)
 	struct envcache* cache = &utf8_env_cache;
 	LPWCH env_strw;
 	char16_t* env16;
-	char** envp;
+	char** envp = NULL;
 
 	env_strw = GetEnvironmentStringsW();
 	if (env_strw == NULL)
@@ -416,10 +427,12 @@ char** get_environ_utf8(void)
 	// Update the environment cache with all key=value strings present
 	// in environment
 	for (env16 = env_strw; *env16 != L'\0'; env16 += wcslen(env16)+1)
-		update_environment_cache(cache, env16);
+		if (update_environment_cache(cache, env16))
+			goto exit;
 
 	envp = envcache_update_envp(cache);
 
+exit:
 	ReleaseSRWLockExclusive(&cache->srwlock);
 
 	FreeEnvironmentStringsW(env_strw);
