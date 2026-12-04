@@ -9,6 +9,7 @@
 #include "clock-win32.h"
 #include "mmpredefs.h"
 #include "utils-win32.h"
+#include "mmlog.h"
 
 #include <windows.h>
 #include <time.h>
@@ -47,6 +48,7 @@ void determine_cpu_cycle_rate(void)
 	int num_proc;
 	SYSTEM_INFO sysinfo;
 	PROCESSOR_POWER_INFORMATION* proc_pwr_info;
+	NTSTATUS res;
 
 	// Get number of logical processor to allocate proc_pwr_info array size
 	// to the right one
@@ -58,8 +60,10 @@ void determine_cpu_cycle_rate(void)
 	// PROCESSOR_POWER_INFORMATION structure for each processor that is
 	// installed on the system
 	proc_pwr_info = _alloca(num_proc*sizeof(*proc_pwr_info));
-	CallNtPowerInformation(ProcessorInformation, NULL, 0,
-	                       proc_pwr_info, num_proc*sizeof(*proc_pwr_info));
+	res = CallNtPowerInformation(ProcessorInformation, NULL, 0,
+	                             proc_pwr_info,
+	                             num_proc*sizeof(*proc_pwr_info));
+	mm_check(res == 0 && proc_pwr_info[0].MaxMhz > 0);
 
 	// Compute CPU max clock rate and tick length
 	// On x86 processors supporting invariant TSC, the TSC clock rate is
