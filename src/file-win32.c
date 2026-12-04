@@ -1094,6 +1094,9 @@ int win32_unlinkat(const char * prefix, const char * name, int type)
 	/* path + "/" + name + "\0" */
 	len = strlen(prefix) + 1 + strlen(name) + 1;
 	path = mm_malloca(len);
+	if (!path)
+		return -1;
+
 	*path = '\0';
 	strcat(path, prefix);
 	strcat(path, "/");
