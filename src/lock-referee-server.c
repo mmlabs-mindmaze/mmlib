@@ -851,10 +851,10 @@ void thread_client_handle_req_wake(struct thread_client* tc)
 
 	// Find the lock and do the wakeup on it
 	lock = lockref_server_get_lock(&server, key, true);
-	lock_wake_waiters(lock, num_wakeup, val);
+	if (lock)
+		lock_wake_waiters(lock, num_wakeup, val);
 
-	// Send wake done ack
-	tc->msg_write.respcode = LOCKREF_OP_WAKE;
+	tc->msg_write.respcode = lock ? LOCKREF_OP_WAKE : LOCKREF_OP_ERROR;
 	thread_client_queue_write(tc);
 }
 
@@ -881,6 +881,12 @@ void thread_client_handle_req_wait(struct thread_client* tc)
 	tc->wakeup_val = val;
 	tc->waiting_lock_key = key;
 	lock = lockref_server_get_lock(&server, key, true);
+	if (!lock) {
+		tc->msg_write.respcode = LOCKREF_OP_ERROR;
+		thread_client_queue_write(tc);
+		return;
+	}
+
 	is_waiting = lock_add_waiter(lock, tc);
 	if (!is_waiting)
 		return;
@@ -1224,7 +1230,7 @@ int thread_client_cleanup_robust_data(struct thread_client* tc)
 			continue;
 
 		lock = lockref_server_get_lock(&server, key, true);
-		if (lock_report_dead(lock, 0, tid))
+		if (!lock || lock_report_dead(lock, 0, tid))
 			return -1;
 
 		rdata->locked_keys[i] = 0;
@@ -1234,7 +1240,8 @@ int thread_client_cleanup_robust_data(struct thread_client* tc)
 	key = rdata->attempt_key;
 	if (key != 0) {
 		lock = lockref_server_get_lock(&server, key, true);
-		lock_report_dead(lock, rdata->is_waiter, tid);
+		if (!lock || lock_report_dead(lock, rdata->is_waiter, tid))
+			return -1;
 	}
 
 	UnmapViewOfFile(tc->robust_data);
