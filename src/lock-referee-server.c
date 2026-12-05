@@ -581,8 +581,12 @@ struct lock* lock_array_get_lock(struct lock_array* lk_arr, int64_t key, bool cr
 		if (UNLIKELY(lk_arr->num_used+1 > lk_arr->num_max)) {
 			new_num_max = lk_arr->num_max * 2;
 			locks = realloc(locks, new_num_max*sizeof(*locks));
+
+			// Allocation should normally not fail...
+			// If this actually fails, it is better to crash and
+			// let a new lockserver to spawn
 			if (!locks)
-				return NULL;
+				abort();
 
 			lk_arr->sorted_array = locks;
 			lk_arr->num_max = new_num_max;
