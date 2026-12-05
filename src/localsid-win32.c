@@ -29,6 +29,29 @@ int local_sid_get_everyone(union local_sid* sid)
 
 
 /**
+ * local_sid_get_current_user() - Initialize SID with current user
+ * @sid:	pointer to local_sid to get current user SID
+ *
+ * Returns: 0 in case of success, -1 otherwise.
+ */
+LOCAL_SYMBOL
+int local_sid_get_current_user(union local_sid* sid)
+{
+	HANDLE htoken = INVALID_HANDLE_VALUE;
+	int rv = -1;
+
+	// Open access token of the caller
+	if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &htoken))
+		return -1;
+
+	rv = local_sid_get_token_owner(sid, htoken);
+	
+	CloseHandle(htoken);
+	return rv;
+}
+
+
+/**
  * local_sid_get_token_owner() - Initialize SID with owner of process token
  * @sid:	pointer to local_sid to get own SID
  * @htoken:     token to process
