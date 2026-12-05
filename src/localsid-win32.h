@@ -17,6 +17,7 @@ union local_sid {
 };
 
 int local_sid_get_everyone(union local_sid* sid);
+int local_sid_get_current_user(union local_sid* sid);
 int local_sid_get_token_owner(union local_sid* sid, HANDLE htoken);
 int local_sid_get_token_group(union local_sid* sid, HANDLE htoken);
 

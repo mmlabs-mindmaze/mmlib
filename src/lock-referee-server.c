@@ -8,6 +8,7 @@
 #include <windows.h>
 
 #include "lock-referee-proto.h"
+#include "localsid-win32.h"
 #include "mmpredefs.h"
 #include "clock-win32.h"
 #include "random-internal.h"
@@ -1358,8 +1359,13 @@ int init_pipe_security_attrs(SECURITY_ATTRIBUTES* sec_attr)
 {
 	EXPLICIT_ACCESS ea[2] = {{0}};
 	PSECURITY_DESCRIPTOR sd;
+	union local_sid owner, everyone;
 	PACL acl;
 	int i;
+
+	if (local_sid_get_everyone(&everyone)
+	   || local_sid_get_current_user(&owner))
+		return -1;
 
 	for (i = 0; i < MM_NELEM(ea); i++) {
 		ea[i].grfAccessMode = SET_ACCESS;
@@ -1370,12 +1376,12 @@ int init_pipe_security_attrs(SECURITY_ATTRIBUTES* sec_attr)
 
 	// Everyone can create and use a client endpoint of pipe
 	ea[0].Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
-	ea[0].Trustee.ptstrName = "EVERYONE";
+	ea[0].Trustee.ptstrName = (void*)&everyone.sid;
 
 	// Only the current user can create a new instance server endpoint
 	ea[1].grfAccessPermissions |= FILE_CREATE_PIPE_INSTANCE;
 	ea[1].Trustee.TrusteeType = TRUSTEE_IS_USER;
-	ea[1].Trustee.ptstrName = "CURRENT_USER";
+	ea[1].Trustee.ptstrName = (void*)&owner.sid;
 
 	SetEntriesInAcl(MM_NELEM(ea), ea, NULL, &acl);
 

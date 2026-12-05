@@ -144,6 +144,8 @@ if host_machine.system() == 'windows'
                 'lock-referee-server.c',
                 'clock-win32.h',
                 'clock-win32.c',
+                'localsid-win32.h',
+                'localsid-win32.c',
         )
 
         libadvapi32 = cc.find_library('advapi32', required : true)
