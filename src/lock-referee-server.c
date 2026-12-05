@@ -880,7 +880,7 @@ void thread_client_handle_req_wait(struct thread_client* tc)
 	val = tc->msg_read.wait.val;
 	clk_flags = tc->msg_read.wait.clk_flags;
 	timeout = &tc->msg_read.wait.timeout;
-	if (key == 0)
+	if (key == 0 || tc->waiting_lock_key)
 		goto error;
 
 	// Add thread client to the waiter queue of the lock. If it returns
