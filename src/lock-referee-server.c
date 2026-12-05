@@ -837,18 +837,24 @@ void thread_client_handle_req_wake(struct thread_client* tc)
 {
 	int64_t key, val;
 	int num_wakeup;
-	struct lock* lock;
+	struct lock* lock = NULL;
 
 	// Get parameters from incoming message
 	key = tc->msg_read.wake.key;
 	val = tc->msg_read.wake.val;
 	num_wakeup = tc->msg_read.wake.num_wakeup;
 
+	// validate legitimate range of number of wakeup to limit effect of
+	// malicious clients
+	if (num_wakeup < 0 || num_wakeup > server.num_thread_client)
+		goto error;
+
 	// Find the lock and do the wakeup on it
 	lock = lockref_server_get_lock(&server, key, true);
 	if (lock)
 		lock_wake_waiters(lock, num_wakeup, val);
 
+error:
 	tc->msg_write.respcode = lock ? LOCKREF_OP_WAKE : LOCKREF_OP_ERROR;
 	thread_client_queue_write(tc);
 }
@@ -941,7 +947,8 @@ void thread_client_handle_req_cleanup_done(struct thread_client* tc)
 	num_wakeup = tc->msg_read.cleanup.num_wakeup;
 
 	lock = lockref_server_get_lock(&server, key, false);
-	if (!lock || !lock->job || lock->job_runner != tc)
+	if (!lock || !lock->job || lock->job_runner != tc
+	    || !(num_wakeup == 0 || num_wakeup == 1) )
 		return;
 
 	lock_report_cleanup_job_done(lock);
