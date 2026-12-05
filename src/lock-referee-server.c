@@ -880,6 +880,8 @@ void thread_client_handle_req_wait(struct thread_client* tc)
 	val = tc->msg_read.wait.val;
 	clk_flags = tc->msg_read.wait.clk_flags;
 	timeout = &tc->msg_read.wait.timeout;
+	if (key == 0)
+		goto error;
 
 	// Add thread client to the waiter queue of the lock. If it returns
 	// immediatemely, the lock has been waken up is advance and the thread
@@ -887,11 +889,8 @@ void thread_client_handle_req_wait(struct thread_client* tc)
 	tc->wakeup_val = val;
 	tc->waiting_lock_key = key;
 	lock = lockref_server_get_lock(&server, key, true);
-	if (!lock) {
-		tc->msg_write.respcode = LOCKREF_OP_ERROR;
-		thread_client_queue_write(tc);
-		return;
-	}
+	if (!lock)
+		goto error;
 
 	is_waiting = lock_add_waiter(lock, tc);
 	if (!is_waiting)
@@ -905,6 +904,11 @@ void thread_client_handle_req_wait(struct thread_client* tc)
 	// Add thread client to the timeout list
 	tc->wait_timeout = *timeout;
 	timeout_list_add_waiter(timeout_list, tc);
+	return;
+
+error:
+	tc->msg_write.respcode = LOCKREF_OP_ERROR;
+	thread_client_queue_write(tc);
 }
 
 
