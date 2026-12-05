@@ -13,6 +13,7 @@
 #include <aclapi.h>
 #include <sddl.h>
 
+#include "localsid-win32.h"
 #include "mmerrno.h"
 #include "mmlog.h"
 #include "mmlib.h"
@@ -204,23 +205,11 @@ int get_file_id_info_from_handle(HANDLE hnd, FILE_ID_INFO* id_info)
 #define IS_DACL_NULL(acl, dacl_present) \
 	(((acl) == NULL) && ((dacl_present) == FALSE))
 
-/**
- * union local_sid - type to preallocate buffer for SID on stack
- * @sid:         SID structure (not complete to hold a SID)
- * @buffer:      buffer large enough to hold any SID
- */
-union local_sid {
-	SID sid;
-	char buffer[SECURITY_MAX_SID_SIZE];
-};
-
 static union local_sid everyone;
 
 MM_CONSTRUCTOR(wellknown_sid)
 {
-	DWORD len = sizeof(everyone);
-
-	CreateWellKnownSid(WinWorldSid, NULL, &everyone.sid, &len);
+	local_sid_get_everyone(&everyone);
 }
 
 
