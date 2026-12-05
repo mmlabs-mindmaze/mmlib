@@ -22,6 +22,7 @@
 #include <assert.h>
 
 #define LOCK_LIST_INITIAL_LEN   128
+#define LOCK_LIST_MAX_LEN       (1 << 20)
 
 #define MAX_ROBUST_DATA_SIZE    MM_PAGESZ
 #define CLEANUP_JOB_SZ          MM_PAGESZ
@@ -580,6 +581,9 @@ struct lock* lock_array_get_lock(struct lock_array* lk_arr, int64_t key, bool cr
 		// Resize lock array if there is no space to add one
 		if (UNLIKELY(lk_arr->num_used+1 > lk_arr->num_max)) {
 			new_num_max = lk_arr->num_max * 2;
+			if (new_num_max > LOCK_LIST_MAX_LEN)
+				return NULL;
+
 			locks = realloc(locks, new_num_max*sizeof(*locks));
 			if (!locks)
 				return NULL;
