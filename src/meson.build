@@ -87,6 +87,8 @@ if host_machine.system() == 'windows'
         'file-win32.c',
         'local-ipc-win32.c',
         'local-ipc-win32.h',
+        'localsid-win32.c',
+        'localsid-win32.h',
         'lock-referee-proto.h',
         'mutex-lockval.h',
         'process-win32.c',

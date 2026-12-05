@@ -13,6 +13,7 @@
 #include <aclapi.h>
 #include <sddl.h>
 
+#include "localsid-win32.h"
 #include "mmerrno.h"
 #include "mmlog.h"
 #include "mmlib.h"
@@ -204,23 +205,11 @@ int get_file_id_info_from_handle(HANDLE hnd, FILE_ID_INFO* id_info)
 #define IS_DACL_NULL(acl, dacl_present) \
 	(((acl) == NULL) && ((dacl_present) == FALSE))
 
-/**
- * union local_sid - type to preallocate buffer for SID on stack
- * @sid:         SID structure (not complete to hold a SID)
- * @buffer:      buffer large enough to hold any SID
- */
-union local_sid {
-	SID sid;
-	char buffer[SECURITY_MAX_SID_SIZE];
-};
-
 static union local_sid everyone;
 
 MM_CONSTRUCTOR(wellknown_sid)
 {
-	DWORD len = sizeof(everyone);
-
-	CreateWellKnownSid(WinWorldSid, NULL, &everyone.sid, &len);
+	local_sid_get_everyone(&everyone);
 }
 
 
@@ -252,23 +241,19 @@ DWORD get_access_from_perm_bits(mode_t mode)
 
 /**
  * get_caller_sids() - retrieve owner and primary group SIDs of caller
- * @owner:       pointer to buffer that will receive the owner SID.
+ * @owner:       pointer to union local_sid that will receive the owner SID.
  *               Ignored if NULL.
- * @primary_group: pointer to buffer that will receive the primary group SID.
- *                 Ignored if NULL
+ * @primary_group: pointer to union local_sid that will receive the primary
+ *               group SID. Ignored if NULL.
  *
  * Return: 0 in case of success, -1 otherwise. Please note that this
  * function does not set error state. Use GetLastError() to retrieve the
  * origin of error.
  */
 static
-int get_caller_sids(SID* owner, SID* primary_group)
+int get_caller_sids(union local_sid* owner, union local_sid* primary_group)
 {
 	HANDLE htoken = INVALID_HANDLE_VALUE;
-	char tmp[128];
-	TOKEN_OWNER* owner_info;
-	TOKEN_PRIMARY_GROUP* group_info;
-	DWORD len;
 	int rv = -1;
 
 	// Open access token of the caller
@@ -276,28 +261,12 @@ int get_caller_sids(SID* owner, SID* primary_group)
 		goto exit;
 
 	// Get Owner SID
-	if (owner) {
-		len = sizeof(tmp);
-		owner_info = (TOKEN_OWNER*)tmp;
-		if (!GetTokenInformation(htoken, TokenOwner,
-		                         owner_info, len, &len))
-			goto exit;
-
-		CopySid(SECURITY_MAX_SID_SIZE, owner,
-		        owner_info->Owner);
-	}
+	if (owner && local_sid_get_token_owner(owner, htoken))
+		goto exit;
 
 	// Get Primary group SID
-	if (primary_group) {
-		len = sizeof(tmp);
-		group_info = (TOKEN_PRIMARY_GROUP*)tmp;
-		if (!GetTokenInformation(htoken, TokenPrimaryGroup,
-		                         group_info, len, &len))
-			goto exit;
-
-		CopySid(SECURITY_MAX_SID_SIZE, primary_group,
-		        group_info->PrimaryGroup);
-	}
+	if (primary_group && local_sid_get_token_group(primary_group, htoken))
+		goto exit;
 
 	rv = 0;
 
@@ -317,7 +286,7 @@ void init_owner_sid_str(void)
 	union local_sid owner;
 	char16_t* sidstr = NULL;
 
-	if (get_caller_sids(&owner.sid, NULL)
+	if (get_caller_sids(&owner, NULL)
 	    || !ConvertSidToStringSidW(&owner.sid, &sidstr)) {
 		mm_raise_from_w32err("could not initialize owner SID string");
 		return;
@@ -403,7 +372,7 @@ int local_secdesc_init_from_mode(struct local_secdesc* lsd, int mode)
 		return 0;
 
 	// Get SID values
-	if (get_caller_sids(&owner.sid, &group.sid))
+	if (get_caller_sids(&owner, &group))
 		goto exit;
 
 	// Initialize tmp_sd in absolute format
