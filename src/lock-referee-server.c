@@ -1357,9 +1357,9 @@ static
 int init_pipe_security_attrs(SECURITY_ATTRIBUTES* sec_attr)
 {
 	EXPLICIT_ACCESS ea[2] = {{0}};
-	PSECURITY_DESCRIPTOR sd;
+	PSECURITY_DESCRIPTOR sd = NULL;
 	union local_sid owner, everyone;
-	PACL acl;
+	PACL acl = NULL;
 	int i;
 
 	if (local_sid_get_everyone(&everyone)
@@ -1382,18 +1382,27 @@ int init_pipe_security_attrs(SECURITY_ATTRIBUTES* sec_attr)
 	ea[1].Trustee.TrusteeType = TRUSTEE_IS_USER;
 	ea[1].Trustee.ptstrName = (void*)&owner.sid;
 
-	SetEntriesInAcl(MM_NELEM(ea), ea, NULL, &acl);
+	if (!SetEntriesInAcl(MM_NELEM(ea), ea, NULL, &acl))
+		goto error;
 
 	sd = (PSECURITY_DESCRIPTOR) LocalAlloc(LPTR, SECURITY_DESCRIPTOR_MIN_LENGTH);
-	InitializeSecurityDescriptor(sd, SECURITY_DESCRIPTOR_REVISION);
-	SetSecurityDescriptorDacl(sd, TRUE, acl, FALSE);
+	if (!sd
+	    || !InitializeSecurityDescriptor(sd, SECURITY_DESCRIPTOR_REVISION)
+	    || !SetSecurityDescriptorDacl(sd, TRUE, acl, FALSE))
+		goto error;
 
-	*sec_attr = (SECURITY_ATTRIBUTES){0};
-	sec_attr->nLength = sizeof(SECURITY_ATTRIBUTES);
-	sec_attr->bInheritHandle = FALSE;
-	sec_attr->lpSecurityDescriptor = sd;
+	*sec_attr = (SECURITY_ATTRIBUTES) {
+		.nLength = sizeof(SECURITY_ATTRIBUTES),
+		.bInheritHandle = FALSE,
+		.lpSecurityDescriptor = sd,
+	};
 
 	return 0;
+
+error:
+	LocalFree(acl);
+	LocalFree(sd);
+	return -1;
 }
 
 
