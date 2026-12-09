@@ -12,6 +12,7 @@
 #include "mmpredefs.h"
 #include "clock-win32.h"
 #include "random-internal.h"
+#include "speck.h"
 #include "mmtime.h"
 
 #include <stddef.h>
@@ -151,17 +152,24 @@ static struct thread_client* thread_client_create(HANDLE pipe);
 static
 int64_t gen_pshared_key(void)
 {
-	static uint32_t last_value = 0;
-	int64_t key;
-	uint32_t randkey;
+	static uint64_t counter = 0;
+	static struct speck64_128_ctx ctx;
+	struct speck64_128_key master_key;
 
-	key = last_value++;
-	key <<= 32;
+	union {uint64_t u64; int64_t i64;} pkey;
 
-	get_random(&randkey, sizeof(randkey));
-	key |= randkey;
+	if (counter == 0) {
+		get_random(&master_key, sizeof(master_key));
+		speck64_128_key_schedule(&ctx, &master_key);
+	}
 
-	return key;
+	pkey.u64 = speck64_128_encrypt(&ctx, counter++);
+
+	// Protect special pshared key value (0 is no key)
+	if (pkey.u64 == 0)
+		return gen_pshared_key();
+
+	return pkey.i64;
 }
 
 
