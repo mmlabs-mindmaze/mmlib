@@ -142,6 +142,8 @@ if host_machine.system() == 'windows'
         lock_referee_sources += files(
                 'lock-referee-proto.h',
                 'lock-referee-server.c',
+                'speck.h',
+                'speck.c',
                 'clock-win32.h',
                 'clock-win32.c',
                 'localsid-win32.h',
