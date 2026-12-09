@@ -17,6 +17,7 @@ Suite* internal_suite(void)
 
 	suite_add_tcase(s, create_case_log_internals());
 	suite_add_tcase(s, create_case_random_internals());
+	suite_add_tcase(s, create_case_speck_internals());
 #ifdef _WIN32
 	suite_add_tcase(s, create_case_startup_win32_internals());
 	suite_add_tcase(s, create_case_threadlocal_win32_internals());
