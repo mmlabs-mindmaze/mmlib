@@ -83,6 +83,8 @@ test_internals_sources = files(
         'log-internals.c',
         'random-internals.c',
         'testinternals.c',
+        'speck-internals.c',
+        '../src/speck.c',
 )
 if host_machine.system() == 'windows'
     test_internals_sources += files(
